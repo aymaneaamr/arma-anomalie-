@@ -55,6 +55,16 @@ export default function Home() {
     return { niveau: "Normal", message: "Bien" };
   };
 
+  // Formater une date yyyy-mm-dd en jj/mm/aaaa
+  const formatDate = (dateStr) => {
+    if (!dateStr) return "Non renseignée";
+    const parts = dateStr.split("-");
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return dateStr;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.camion || !formData.tonnage) return;
@@ -80,17 +90,32 @@ export default function Home() {
   const resetForm = () => {
     setEditId(null);
     setFormData({
-      camion: "", typeEngin: "14T", site: "", chauffeur: "",
-      service: "", ref: "", voyages: 1, tonnage: "", premierVoyage: "", statut: "Bien",
+      camion: "",
+      typeEngin: "14T",
+      site: "",
+      chauffeur: "",
+      service: "",
+      ref: "",
+      voyages: 1,
+      tonnage: "",
+      premierVoyage: "",
+      statut: "Bien",
     });
   };
 
   const handleEdit = (c) => {
     setEditId(c.id);
     setFormData({
-      camion: c.camion, typeEngin: c.typeEngin, site: c.site || "",
-      chauffeur: c.chauffeur || "", service: c.service || "", ref: c.ref || "",
-      voyages: c.voyages || 1, tonnage: c.tonnage, premierVoyage: c.premierVoyage || "", statut: "Bien",
+      camion: c.camion,
+      typeEngin: c.typeEngin,
+      site: c.site || "",
+      chauffeur: c.chauffeur || "",
+      service: c.service || "",
+      ref: c.ref || "",
+      voyages: c.voyages || 1,
+      tonnage: c.tonnage,
+      premierVoyage: c.premierVoyage || "",
+      statut: "Bien",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -109,17 +134,22 @@ export default function Home() {
 
   const chauffeursDuTableau = Array.from(
     new Set(
-      camions.map((c) => (c.chauffeur ? c.chauffeur.trim() : ""))
+      camions
+        .map((c) => (c.chauffeur ? c.chauffeur.trim() : ""))
         .filter((nom) => nom !== "" && nom.toUpperCase() !== "N/A")
     )
   );
 
-  const anomalies = camions.filter((c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE");
+  const anomalies = camions.filter(
+    (c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE"
+  );
 
   const anomaliesFiltrees =
     filtreChauffeurAnomalie === "TOUS"
       ? anomalies
-      : anomalies.filter((a) => a.chauffeur && a.chauffeur.trim() === filtreChauffeurAnomalie);
+      : anomalies.filter(
+          (a) => a.chauffeur && a.chauffeur.trim() === filtreChauffeurAnomalie
+        );
 
   const totalTonnage = camions.reduce((acc, c) => acc + (c.tonnage || 0), 0);
   const totalVoyages = camions.reduce((acc, c) => acc + (c.voyages || 0), 0);
@@ -143,7 +173,10 @@ export default function Home() {
               <p className="text-xs text-slate-400">Collecte de déchets & suivi des camions</p>
             </div>
           </div>
-          <button onClick={supprimerTout} className="bg-red-500/90 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-medium transition shadow">
+          <button
+            onClick={supprimerTout}
+            className="bg-red-500/90 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-medium transition shadow"
+          >
             🗑 Réinitialiser
           </button>
         </div>
@@ -181,13 +214,22 @@ export default function Home() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className={`bg-white p-6 rounded-xl shadow-sm border ${editId ? "border-blue-400 ring-2 ring-blue-100" : "border-slate-200"}`}>
+        <form
+          onSubmit={handleSubmit}
+          className={`bg-white p-6 rounded-xl shadow-sm border ${
+            editId ? "border-blue-400 ring-2 ring-blue-100" : "border-slate-200"
+          }`}
+        >
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-bold text-slate-700 flex items-center gap-2">
               {editId ? "✏️ Modifier l'enregistrement" : "➕ Nouvelle entrée"}
             </h2>
             {editId && (
-              <button type="button" onClick={resetForm} className="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-lg font-semibold">
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-lg font-semibold"
+              >
                 Annuler
               </button>
             )}
@@ -195,51 +237,111 @@ export default function Home() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Camion *</label>
-              <input type="text" placeholder="ex: CAM-01" required value={formData.camion} onChange={(e) => setFormData({ ...formData, camion: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+              <input
+                type="text"
+                placeholder="ex: CAM-01"
+                required
+                value={formData.camion}
+                onChange={(e) => setFormData({ ...formData, camion: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Type d'engin *</label>
-              <select value={formData.typeEngin} onChange={(e) => setFormData({ ...formData, typeEngin: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-semibold">
+              <select
+                value={formData.typeEngin}
+                onChange={(e) => setFormData({ ...formData, typeEngin: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-semibold"
+              >
                 <option value="14T">Camion 14T</option>
                 <option value="18T">Camion 18T</option>
               </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Site</label>
-              <input type="text" placeholder="Site de collecte" value={formData.site} onChange={(e) => setFormData({ ...formData, site: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+              <input
+                type="text"
+                placeholder="Site de collecte"
+                value={formData.site}
+                onChange={(e) => setFormData({ ...formData, site: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Chauffeur</label>
-              <input type="text" placeholder="Nom du chauffeur" value={formData.chauffeur} onChange={(e) => setFormData({ ...formData, chauffeur: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+              <input
+                type="text"
+                placeholder="Nom du chauffeur"
+                value={formData.chauffeur}
+                onChange={(e) => setFormData({ ...formData, chauffeur: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Service</label>
-              <input type="text" placeholder="Service" value={formData.service} onChange={(e) => setFormData({ ...formData, service: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+              <input
+                type="text"
+                placeholder="Service"
+                value={formData.service}
+                onChange={(e) => setFormData({ ...formData, service: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Réf (T/voyage)</label>
-              <input type="text" placeholder="Référence" value={formData.ref} onChange={(e) => setFormData({ ...formData, ref: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+              <input
+                type="text"
+                placeholder="Référence"
+                value={formData.ref}
+                onChange={(e) => setFormData({ ...formData, ref: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Voyages</label>
-              <input type="number" min="1" value={formData.voyages} onChange={(e) => setFormData({ ...formData, voyages: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+              <input
+                type="number"
+                min="1"
+                value={formData.voyages}
+                onChange={(e) => setFormData({ ...formData, voyages: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-blue-600 mb-1">Tonnage réel (T) *</label>
-              <input type="number" step="0.1" placeholder="ex: 12.5" required value={formData.tonnage} onChange={(e) => setFormData({ ...formData, tonnage: e.target.value })} className="w-full border-2 border-blue-500 rounded-lg p-2.5 text-sm font-bold" />
+              <input
+                type="number"
+                step="0.1"
+                placeholder="ex: 12.5"
+                required
+                value={formData.tonnage}
+                onChange={(e) => setFormData({ ...formData, tonnage: e.target.value })}
+                className="w-full border-2 border-blue-500 rounded-lg p-2.5 text-sm font-bold"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">1er voyage</label>
-              <input type="date" value={formData.premierVoyage} onChange={(e) => setFormData({ ...formData, premierVoyage: e.target.value })} className="w-full border border-slate-300 rounded-lg p-2.5 text-sm" />
+              <input
+                type="date"
+                value={formData.premierVoyage}
+                onChange={(e) => setFormData({ ...formData, premierVoyage: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg p-2.5 text-sm"
+              />
             </div>
             <div className="flex items-end">
-              <button type="submit" className={`w-full ${editId ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-600 hover:bg-blue-700"} text-white font-bold py-2.5 px-4 rounded-lg text-sm transition shadow-md`}>
+              <button
+                type="submit"
+                className={`w-full ${
+                  editId ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-600 hover:bg-blue-700"
+                } text-white font-bold py-2.5 px-4 rounded-lg text-sm transition shadow-md`}
+              >
                 {editId ? "Mettre à jour" : "Enregistrer"}
               </button>
             </div>
           </div>
         </form>
 
+        {/* Bloc Alertes Anomalies avec Date */}
         <div className="bg-red-50 border border-red-200 rounded-xl p-5 shadow-sm">
           <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-4 pb-3 border-b border-red-200">
             <h2 className="text-red-700 font-bold text-lg flex items-center gap-2">
@@ -247,14 +349,21 @@ export default function Home() {
             </h2>
             <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-red-300 shadow-sm">
               <span className="text-xs font-bold text-red-700 uppercase">👤 Filtrer par chauffeur :</span>
-              <select value={filtreChauffeurAnomalie} onChange={(e) => setFiltreChauffeurAnomalie(e.target.value)} className="bg-red-50 text-red-900 text-sm font-bold rounded px-2 py-1 cursor-pointer">
+              <select
+                value={filtreChauffeurAnomalie}
+                onChange={(e) => setFiltreChauffeurAnomalie(e.target.value)}
+                className="bg-red-50 text-red-900 text-sm font-bold rounded px-2 py-1 cursor-pointer"
+              >
                 <option value="TOUS">-- Tous les chauffeurs ({chauffeursDuTableau.length}) --</option>
                 {chauffeursDuTableau.map((nom, index) => (
-                  <option key={index} value={nom}>{nom}</option>
+                  <option key={index} value={nom}>
+                    {nom}
+                  </option>
                 ))}
               </select>
             </div>
           </div>
+
           {anomalies.length === 0 ? (
             <p className="text-sm text-slate-500 italic">Aucune anomalie détectée pour le moment.</p>
           ) : anomaliesFiltrees.length === 0 ? (
@@ -264,13 +373,35 @@ export default function Home() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1">
               {anomaliesFiltrees.map((a) => (
-                <div key={a.id} className={`p-4 rounded-lg border flex justify-between items-center shadow-sm ${a.niveauAlerte === "GRAVE" ? "bg-red-100 border-red-300 text-red-900" : "bg-orange-100 border-orange-300 text-orange-900"}`}>
+                <div
+                  key={a.id}
+                  className={`p-4 rounded-lg border flex justify-between items-center shadow-sm ${
+                    a.niveauAlerte === "GRAVE"
+                      ? "bg-red-100 border-red-300 text-red-900"
+                      : "bg-orange-100 border-orange-300 text-orange-900"
+                  }`}
+                >
                   <div>
-                    <p className="font-bold text-sm">{a.camion} ({a.typeEngin}) — {a.chauffeur || "N/A"}</p>
+                    <p className="font-bold text-sm">
+                      {a.camion} ({a.typeEngin}) — {a.chauffeur || "N/A"}
+                    </p>
                     <p className="text-xs font-medium mt-1">{a.messageAlerte}</p>
-                    <p className="text-xs mt-0.5 opacity-80">Mesuré : <strong>{a.tonnage} T</strong></p>
+                    <p className="text-xs mt-1 opacity-90">
+                      ⚖️ Mesuré : <strong>{a.tonnage} T</strong>
+                    </p>
+                    <p className="text-xs mt-0.5 opacity-90">
+                      📅 Date : <strong>{formatDate(a.premierVoyage)}</strong>
+                    </p>
                   </div>
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${a.niveauAlerte === "GRAVE" ? "bg-red-600 text-white" : "bg-orange-500 text-white"}`}>{a.niveauAlerte}</span>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                      a.niveauAlerte === "GRAVE"
+                        ? "bg-red-600 text-white"
+                        : "bg-orange-500 text-white"
+                    }`}
+                  >
+                    {a.niveauAlerte}
+                  </span>
                 </div>
               ))}
             </div>
@@ -302,11 +433,22 @@ export default function Home() {
               <tbody className="divide-y divide-slate-200 text-sm">
                 {camions.length === 0 ? (
                   <tr>
-                    <td colSpan="11" className="px-6 py-10 text-center text-slate-400">Aucune donnée enregistrée pour le moment.</td>
+                    <td colSpan="11" className="px-6 py-10 text-center text-slate-400">
+                      Aucune donnée enregistrée pour le moment.
+                    </td>
                   </tr>
                 ) : (
                   camions.map((c) => (
-                    <tr key={c.id} className={`transition ${c.niveauAlerte === "GRAVE" ? "bg-red-50 hover:bg-red-100" : c.niveauAlerte === "ANOMALIE" ? "bg-orange-50 hover:bg-orange-100" : "hover:bg-slate-50"}`}>
+                    <tr
+                      key={c.id}
+                      className={`transition ${
+                        c.niveauAlerte === "GRAVE"
+                          ? "bg-red-50 hover:bg-red-100"
+                          : c.niveauAlerte === "ANOMALIE"
+                          ? "bg-orange-50 hover:bg-orange-100"
+                          : "hover:bg-slate-50"
+                      }`}
+                    >
                       <td className="px-4 py-3 font-bold text-slate-800">{c.camion}</td>
                       <td className="px-4 py-3">{c.typeEngin}</td>
                       <td className="px-4 py-3">{c.site}</td>
@@ -315,15 +457,33 @@ export default function Home() {
                       <td className="px-4 py-3">{c.ref}</td>
                       <td className="px-4 py-3">{c.voyages}</td>
                       <td className="px-4 py-3 font-bold">{c.tonnage} T</td>
-                      <td className="px-4 py-3">{c.premierVoyage}</td>
+                      <td className="px-4 py-3">{formatDate(c.premierVoyage)}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${c.niveauAlerte === "GRAVE" ? "bg-red-600 text-white" : c.niveauAlerte === "ANOMALIE" ? "bg-orange-500 text-white" : "bg-emerald-100 text-emerald-700"}`}>
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${
+                            c.niveauAlerte === "GRAVE"
+                              ? "bg-red-600 text-white"
+                              : c.niveauAlerte === "ANOMALIE"
+                              ? "bg-orange-500 text-white"
+                              : "bg-emerald-100 text-emerald-700"
+                          }`}
+                        >
                           {c.niveauAlerte === "Normal" ? "Bien" : c.statut}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
-                        <button onClick={() => handleEdit(c)} className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1 rounded-md text-xs font-bold transition">✏️ Modifier</button>
-                        <button onClick={() => handleDelete(c.id)} className="bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold transition">🗑️ Supprimer</button>
+                        <button
+                          onClick={() => handleEdit(c)}
+                          className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1 rounded-md text-xs font-bold transition"
+                        >
+                          ✏️ Modifier
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c.id)}
+                          className="bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold transition"
+                        >
+                          🗑️ Supprimer
+                        </button>
                       </td>
                     </tr>
                   ))
