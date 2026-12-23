@@ -7,5 +7,6 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  // Laisse passer les requêtes normalement
+  // Gestionnaire fetch obligatoire pour que Chrome Android autorise l'installation
+  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
 });
