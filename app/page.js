@@ -4,8 +4,7 @@ import { useState, useEffect } from "react";
 
 export default function Home() {
   const [camions, setCamions] = useState([]);
-  const [anomalies, setAnomalies] = useState([]);
-  const [editId, setEditId] = useState(null); // ID de l'élément en cours de modification
+  const [editId, setEditId] = useState(null);
   const [filtreChauffeurAnomalie, setFiltreChauffeurAnomalie] = useState("TOUS");
 
   const [formData, setFormData] = useState({
@@ -23,9 +22,7 @@ export default function Home() {
 
   useEffect(() => {
     const savedCamions = localStorage.getItem("camions_data");
-    const savedAnomalies = localStorage.getItem("anomalies_data");
     if (savedCamions) setCamions(JSON.parse(savedCamions));
-    if (savedAnomalies) setAnomalies(JSON.parse(savedAnomalies));
   }, []);
 
   const verifierAnomalie = (typeEngin, tonnage) => {
@@ -65,24 +62,14 @@ export default function Home() {
 
     let nouveauxCamions;
     if (editId) {
-      // Mode modification
       nouveauxCamions = camions.map((c) => (c.id === editId ? enregistrement : c));
       setEditId(null);
     } else {
-      // Mode ajout
       nouveauxCamions = [enregistrement, ...camions];
     }
 
     setCamions(nouveauxCamions);
     localStorage.setItem("camions_data", JSON.stringify(nouveauxCamions));
-
-    // Recalculer la liste des anomalies à partir de tous les camions
-    const listeAnomalies = nouveauxCamions.filter(
-      (c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE"
-    );
-    setAnomalies(listeAnomalies);
-    localStorage.setItem("anomalies_data", JSON.stringify(listeAnomalies));
-
     resetForm();
   };
 
@@ -124,38 +111,37 @@ export default function Home() {
     const nouveauxCamions = camions.filter((c) => c.id !== id);
     setCamions(nouveauxCamions);
     localStorage.setItem("camions_data", JSON.stringify(nouveauxCamions));
-
-    const listeAnomalies = nouveauxCamions.filter(
-      (c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE"
-    );
-    setAnomalies(listeAnomalies);
-    localStorage.setItem("anomalies_data", JSON.stringify(listeAnomalies));
-
     if (editId === id) resetForm();
   };
 
   const supprimerTout = () => {
     if (confirm("Voulez-vous vraiment effacer toutes les données ?")) {
       setCamions([]);
-      setAnomalies([]);
       resetForm();
       localStorage.clear();
     }
   };
 
-  // Liste unique des chauffeurs ayant des anomalies
-  const chauffeursAnomalies = Array.from(
-    new Set(anomalies.map((a) => (a.chauffeur && a.chauffeur.trim() !== "" ? a.chauffeur : "N/A")))
+  // 1. Extraire UNIQUEMENT les noms des chauffeurs présents dans le tableau (sans N/A ni doublons)
+  const chauffeursDuTableau = Array.from(
+    new Set(
+      camions
+        .map((c) => (c.chauffeur ? c.chauffeur.trim() : ""))
+        .filter((nom) => nom !== "" && nom.toUpperCase() !== "N/A")
+    )
   );
 
-  // Filtrer les anomalies par chauffeur sélectionné
+  // 2. Liste des anomalies uniquement
+  const anomalies = camions.filter(
+    (c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE"
+  );
+
+  // 3. Appliquer le filtre chauffeur sur les anomalies
   const anomaliesFiltrees =
     filtreChauffeurAnomalie === "TOUS"
       ? anomalies
-      : anomalies.filter((a) =>
-          filtreChauffeurAnomalie === "N/A"
-            ? !a.chauffeur || a.chauffeur.trim() === ""
-            : a.chauffeur === filtreChauffeurAnomalie
+      : anomalies.filter(
+          (a) => a.chauffeur && a.chauffeur.trim() === filtreChauffeurAnomalie
         );
 
   const totalTonnage = camions.reduce((acc, c) => acc + (c.tonnage || 0), 0);
@@ -232,7 +218,7 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Formulaire de saisie / modification */}
+        {/* Formulaire */}
         <form
           onSubmit={handleSubmit}
           className={`bg-white p-6 rounded-xl shadow-sm border ${
@@ -249,7 +235,7 @@ export default function Home() {
                 onClick={resetForm}
                 className="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-lg font-semibold"
               >
-                Annuler la modification
+                Annuler
               </button>
             )}
           </div>
@@ -402,75 +388,75 @@ export default function Home() {
           </div>
         </form>
 
-        {/* Alertes Anomalies avec filtre par chauffeur */}
-        {anomalies.length > 0 && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-5 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
-              <h2 className="text-red-700 font-bold text-lg flex items-center gap-2">
-                🚨 Alertes Anomalies ({anomaliesFiltrees.length} / {anomalies.length})
-              </h2>
+        {/* BLOC ALERTES ANOMALIES AVEC FILTRE CHAUFFEUR */}
+        <div className="bg-red-50 border border-red-200 rounded-xl p-5 shadow-sm">
+          <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-4 pb-3 border-b border-red-200">
+            <h2 className="text-red-700 font-bold text-lg flex items-center gap-2">
+              🚨 Alertes Anomalies Détectées ({anomaliesFiltrees.length})
+            </h2>
 
-              {/* Filtre chauffeur */}
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-semibold text-red-800">
-                  Filtrer par chauffeur :
-                </label>
-                <select
-                  value={filtreChauffeurAnomalie}
-                  onChange={(e) => setFiltreChauffeurAnomalie(e.target.value)}
-                  className="border border-red-300 bg-white text-red-900 text-sm rounded-lg px-3 py-1.5 font-semibold focus:outline-none focus:ring-2 focus:ring-red-400"
-                >
-                  <option value="TOUS">Tous les chauffeurs</option>
-                  {chauffeursAnomalies.map((ch, idx) => (
-                    <option key={idx} value={ch}>
-                      {ch}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {/* FILTRE CHAUFFEUR */}
+            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-red-300 shadow-sm">
+              <span className="text-xs font-bold text-red-700 uppercase">
+                👤 Filtrer par chauffeur :
+              </span>
+              <select
+                value={filtreChauffeurAnomalie}
+                onChange={(e) => setFiltreChauffeurAnomalie(e.target.value)}
+                className="bg-red-50 text-red-900 text-sm font-bold rounded px-2 py-1 focus:outline-none cursor-pointer"
+              >
+                <option value="TOUS">-- Tous les chauffeurs ({chauffeursDuTableau.length}) --</option>
+                {chauffeursDuTableau.map((nom, index) => (
+                  <option key={index} value={nom}>
+                    {nom}
+                  </option>
+                ))}
+              </select>
             </div>
+          </div>
 
-            {anomaliesFiltrees.length === 0 ? (
-              <p className="text-sm text-red-600 italic">
-                Aucune anomalie pour ce chauffeur.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1">
-                {anomaliesFiltrees.map((a) => (
-                  <div
-                    key={a.id}
-                    className={`p-4 rounded-lg border flex justify-between items-center shadow-sm ${
+          {anomalies.length === 0 ? (
+            <p className="text-sm text-slate-500 italic">
+              Aucune anomalie détectée pour le moment.
+            </p>
+          ) : anomaliesFiltrees.length === 0 ? (
+            <p className="text-sm text-emerald-700 font-semibold bg-emerald-50 p-3 rounded-lg border border-emerald-200">
+              ✅ Aucune anomalie pour le chauffeur « {filtreChauffeurAnomalie} ».
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1">
+              {anomaliesFiltrees.map((a) => (
+                <div
+                  key={a.id}
+                  className={`p-4 rounded-lg border flex justify-between items-center shadow-sm ${
+                    a.niveauAlerte === "GRAVE"
+                      ? "bg-red-100 border-red-300 text-red-900"
+                      : "bg-orange-100 border-orange-300 text-orange-900"
+                  }`}
+                >
+                  <div>
+                    <p className="font-bold text-sm">
+                      {a.camion} ({a.typeEngin}) — {a.chauffeur || "N/A"}
+                    </p>
+                    <p className="text-xs font-medium mt-1">{a.messageAlerte}</p>
+                    <p className="text-xs mt-0.5 opacity-80">
+                      Mesuré : <strong>{a.tonnage} T</strong>
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                       a.niveauAlerte === "GRAVE"
-                        ? "bg-red-100 border-red-300 text-red-900"
-                        : "bg-orange-100 border-orange-300 text-orange-900"
+                        ? "bg-red-600 text-white"
+                        : "bg-orange-500 text-white"
                     }`}
                   >
-                    <div>
-                      <p className="font-bold text-sm">
-                        {a.camion} ({a.typeEngin}) — {a.chauffeur || "N/A"}
-                      </p>
-                      <p className="text-xs font-medium mt-1">{a.messageAlerte}</p>
-                      <p className="text-xs mt-0.5 opacity-80">
-                        Mesuré : <strong>{a.tonnage} T</strong>
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                          a.niveauAlerte === "GRAVE"
-                            ? "bg-red-600 text-white"
-                            : "bg-orange-500 text-white"
-                        }`}
-                      >
-                        {a.niveauAlerte}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                    {a.niveauAlerte}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Tableau principal */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
@@ -544,14 +530,12 @@ export default function Home() {
                         <button
                           onClick={() => handleEdit(c)}
                           className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1 rounded-md text-xs font-bold transition"
-                          title="Modifier"
                         >
                           ✏️ Modifier
                         </button>
                         <button
                           onClick={() => handleDelete(c.id)}
                           className="bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold transition"
-                          title="Supprimer"
                         >
                           🗑️ Supprimer
                         </button>
