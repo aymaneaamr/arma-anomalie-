@@ -27,3 +27,10 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+
+import RegisterSW from "./RegisterSW";
+...
+<body className="bg-slate-100">
+  <RegisterSW />
+  {children}
+</body>
