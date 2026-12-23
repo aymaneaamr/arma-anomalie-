@@ -1,0 +1,23 @@
+{
+  "name": "Gestion Tonnage - Collecte de Déchets",
+  "short_name": "Tonnage",
+  "description": "Suivi du tonnage des camions de collecte de déchets",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon-camion.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-camion.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
