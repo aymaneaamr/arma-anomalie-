@@ -5,6 +5,9 @@ import { useState, useEffect } from "react";
 export default function Home() {
   const [camions, setCamions] = useState([]);
   const [anomalies, setAnomalies] = useState([]);
+  const [editId, setEditId] = useState(null); // ID de l'élément en cours de modification
+  const [filtreChauffeurAnomalie, setFiltreChauffeurAnomalie] = useState("TOUS");
+
   const [formData, setFormData] = useState({
     camion: "",
     typeEngin: "14T",
@@ -45,29 +48,46 @@ export default function Home() {
 
     const evaluation = verifierAnomalie(formData.typeEngin, formData.tonnage);
 
-    const nouvelEnregistrement = {
+    const enregistrement = {
       ...formData,
-      id: Date.now(),
+      id: editId ? editId : Date.now(),
       tonnage: parseFloat(formData.tonnage),
       voyages: parseInt(formData.voyages),
       statut:
         evaluation.niveau === "Normal"
-          ? formData.statut
+          ? formData.statut === "En cours" || formData.statut === "Terminé"
+            ? formData.statut
+            : "En cours"
           : `⚠️ ${evaluation.niveau}`,
       niveauAlerte: evaluation.niveau,
       messageAlerte: evaluation.message,
     };
 
-    const nouveauxCamions = [nouvelEnregistrement, ...camions];
+    let nouveauxCamions;
+    if (editId) {
+      // Mode modification
+      nouveauxCamions = camions.map((c) => (c.id === editId ? enregistrement : c));
+      setEditId(null);
+    } else {
+      // Mode ajout
+      nouveauxCamions = [enregistrement, ...camions];
+    }
+
     setCamions(nouveauxCamions);
     localStorage.setItem("camions_data", JSON.stringify(nouveauxCamions));
 
-    if (evaluation.niveau !== "Normal") {
-      const nouvellesAnomalies = [nouvelEnregistrement, ...anomalies];
-      setAnomalies(nouvellesAnomalies);
-      localStorage.setItem("anomalies_data", JSON.stringify(nouvellesAnomalies));
-    }
+    // Recalculer la liste des anomalies à partir de tous les camions
+    const listeAnomalies = nouveauxCamions.filter(
+      (c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE"
+    );
+    setAnomalies(listeAnomalies);
+    localStorage.setItem("anomalies_data", JSON.stringify(listeAnomalies));
 
+    resetForm();
+  };
+
+  const resetForm = () => {
+    setEditId(null);
     setFormData({
       camion: "",
       typeEngin: "14T",
@@ -82,13 +102,61 @@ export default function Home() {
     });
   };
 
+  const handleEdit = (c) => {
+    setEditId(c.id);
+    setFormData({
+      camion: c.camion,
+      typeEngin: c.typeEngin,
+      site: c.site || "",
+      chauffeur: c.chauffeur || "",
+      service: c.service || "",
+      ref: c.ref || "",
+      voyages: c.voyages || 1,
+      tonnage: c.tonnage,
+      premierVoyage: c.premierVoyage || "",
+      statut: c.niveauAlerte === "Normal" ? c.statut : "En cours",
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleDelete = (id) => {
+    if (!confirm("Voulez-vous vraiment supprimer cet enregistrement ?")) return;
+    const nouveauxCamions = camions.filter((c) => c.id !== id);
+    setCamions(nouveauxCamions);
+    localStorage.setItem("camions_data", JSON.stringify(nouveauxCamions));
+
+    const listeAnomalies = nouveauxCamions.filter(
+      (c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE"
+    );
+    setAnomalies(listeAnomalies);
+    localStorage.setItem("anomalies_data", JSON.stringify(listeAnomalies));
+
+    if (editId === id) resetForm();
+  };
+
   const supprimerTout = () => {
     if (confirm("Voulez-vous vraiment effacer toutes les données ?")) {
       setCamions([]);
       setAnomalies([]);
+      resetForm();
       localStorage.clear();
     }
   };
+
+  // Liste unique des chauffeurs ayant des anomalies
+  const chauffeursAnomalies = Array.from(
+    new Set(anomalies.map((a) => (a.chauffeur && a.chauffeur.trim() !== "" ? a.chauffeur : "N/A")))
+  );
+
+  // Filtrer les anomalies par chauffeur sélectionné
+  const anomaliesFiltrees =
+    filtreChauffeurAnomalie === "TOUS"
+      ? anomalies
+      : anomalies.filter((a) =>
+          filtreChauffeurAnomalie === "N/A"
+            ? !a.chauffeur || a.chauffeur.trim() === ""
+            : a.chauffeur === filtreChauffeurAnomalie
+        );
 
   const totalTonnage = camions.reduce((acc, c) => acc + (c.tonnage || 0), 0);
   const totalVoyages = camions.reduce((acc, c) => acc + (c.voyages || 0), 0);
@@ -164,14 +232,28 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Formulaire de saisie */}
+        {/* Formulaire de saisie / modification */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white p-6 rounded-xl shadow-sm border border-slate-200"
+          className={`bg-white p-6 rounded-xl shadow-sm border ${
+            editId ? "border-blue-400 ring-2 ring-blue-100" : "border-slate-200"
+          }`}
         >
-          <h2 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
-            ➕ Nouvelle entrée
-          </h2>
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-lg font-bold text-slate-700 flex items-center gap-2">
+              {editId ? "✏️ Modifier l'enregistrement" : "➕ Nouvelle entrée"}
+            </h2>
+            {editId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-lg font-semibold"
+              >
+                Annuler la modification
+              </button>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">
@@ -308,51 +390,85 @@ export default function Home() {
             <div className="flex items-end">
               <button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm transition shadow-md"
+                className={`w-full ${
+                  editId
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-blue-600 hover:bg-blue-700"
+                } text-white font-bold py-2.5 px-4 rounded-lg text-sm transition shadow-md`}
               >
-                Enregistrer
+                {editId ? "Mettre à jour" : "Enregistrer"}
               </button>
             </div>
           </div>
         </form>
 
-        {/* Alertes Anomalies */}
+        {/* Alertes Anomalies avec filtre par chauffeur */}
         {anomalies.length > 0 && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-5 shadow-sm">
-            <h2 className="text-red-700 font-bold text-lg mb-3 flex items-center gap-2">
-              🚨 Alertes Anomalies Détectées ({anomalies.length})
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1">
-              {anomalies.map((a) => (
-                <div
-                  key={a.id}
-                  className={`p-4 rounded-lg border flex justify-between items-center shadow-sm ${
-                    a.niveauAlerte === "GRAVE"
-                      ? "bg-red-100 border-red-300 text-red-900"
-                      : "bg-orange-100 border-orange-300 text-orange-900"
-                  }`}
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
+              <h2 className="text-red-700 font-bold text-lg flex items-center gap-2">
+                🚨 Alertes Anomalies ({anomaliesFiltrees.length} / {anomalies.length})
+              </h2>
+
+              {/* Filtre chauffeur */}
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-red-800">
+                  Filtrer par chauffeur :
+                </label>
+                <select
+                  value={filtreChauffeurAnomalie}
+                  onChange={(e) => setFiltreChauffeurAnomalie(e.target.value)}
+                  className="border border-red-300 bg-white text-red-900 text-sm rounded-lg px-3 py-1.5 font-semibold focus:outline-none focus:ring-2 focus:ring-red-400"
                 >
-                  <div>
-                    <p className="font-bold text-sm">
-                      {a.camion} ({a.typeEngin}) — {a.chauffeur || "N/A"}
-                    </p>
-                    <p className="text-xs font-medium mt-1">{a.messageAlerte}</p>
-                    <p className="text-xs mt-0.5 opacity-80">
-                      Mesuré : <strong>{a.tonnage} T</strong>
-                    </p>
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                  <option value="TOUS">Tous les chauffeurs</option>
+                  {chauffeursAnomalies.map((ch, idx) => (
+                    <option key={idx} value={ch}>
+                      {ch}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {anomaliesFiltrees.length === 0 ? (
+              <p className="text-sm text-red-600 italic">
+                Aucune anomalie pour ce chauffeur.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1">
+                {anomaliesFiltrees.map((a) => (
+                  <div
+                    key={a.id}
+                    className={`p-4 rounded-lg border flex justify-between items-center shadow-sm ${
                       a.niveauAlerte === "GRAVE"
-                        ? "bg-red-600 text-white"
-                        : "bg-orange-500 text-white"
+                        ? "bg-red-100 border-red-300 text-red-900"
+                        : "bg-orange-100 border-orange-300 text-orange-900"
                     }`}
                   >
-                    {a.niveauAlerte}
-                  </span>
-                </div>
-              ))}
-            </div>
+                    <div>
+                      <p className="font-bold text-sm">
+                        {a.camion} ({a.typeEngin}) — {a.chauffeur || "N/A"}
+                      </p>
+                      <p className="text-xs font-medium mt-1">{a.messageAlerte}</p>
+                      <p className="text-xs mt-0.5 opacity-80">
+                        Mesuré : <strong>{a.tonnage} T</strong>
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                          a.niveauAlerte === "GRAVE"
+                            ? "bg-red-600 text-white"
+                            : "bg-orange-500 text-white"
+                        }`}
+                      >
+                        {a.niveauAlerte}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -380,12 +496,13 @@ export default function Home() {
                   <th className="px-4 py-3">Tonnage réel (T)</th>
                   <th className="px-4 py-3">1er voyage</th>
                   <th className="px-4 py-3">Statut</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-sm">
                 {camions.length === 0 ? (
                   <tr>
-                    <td colSpan="10" className="px-6 py-10 text-center text-slate-400">
+                    <td colSpan="11" className="px-6 py-10 text-center text-slate-400">
                       Aucune donnée enregistrée pour le moment.
                     </td>
                   </tr>
@@ -422,6 +539,22 @@ export default function Home() {
                         >
                           {c.statut}
                         </span>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                        <button
+                          onClick={() => handleEdit(c)}
+                          className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1 rounded-md text-xs font-bold transition"
+                          title="Modifier"
+                        >
+                          ✏️ Modifier
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c.id)}
+                          className="bg-red-100 hover:bg-red-200 text-red-700 px-2.5 py-1 rounded-md text-xs font-bold transition"
+                          title="Supprimer"
+                        >
+                          🗑️ Supprimer
+                        </button>
                       </td>
                     </tr>
                   ))
