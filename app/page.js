@@ -17,12 +17,21 @@ export default function Home() {
     voyages: 1,
     tonnage: "",
     premierVoyage: "",
-    statut: "En cours",
+    statut: "Bien",
   });
 
   useEffect(() => {
     const savedCamions = localStorage.getItem("camions_data");
-    if (savedCamions) setCamions(JSON.parse(savedCamions));
+    if (savedCamions) {
+      const parsed = JSON.parse(savedCamions).map((c) => ({
+        ...c,
+        statut:
+          c.statut === "En cours" || c.statut === "Terminé"
+            ? "Bien"
+            : c.statut,
+      }));
+      setCamions(parsed);
+    }
   }, []);
 
   const verifierAnomalie = (typeEngin, tonnage) => {
@@ -36,7 +45,7 @@ export default function Home() {
       if (t < 7) return { niveau: "GRAVE", message: "Anomalie Grave (< 7T pour 18T)" };
       if (t < 11) return { niveau: "ANOMALIE", message: "Anomalie (< 11T pour 18T)" };
     }
-    return { niveau: "Normal", message: "Conforme" };
+    return { niveau: "Normal", message: "Bien" };
   };
 
   const handleSubmit = (e) => {
@@ -50,12 +59,7 @@ export default function Home() {
       id: editId ? editId : Date.now(),
       tonnage: parseFloat(formData.tonnage),
       voyages: parseInt(formData.voyages),
-      statut:
-        evaluation.niveau === "Normal"
-          ? formData.statut === "En cours" || formData.statut === "Terminé"
-            ? formData.statut
-            : "En cours"
-          : `⚠️ ${evaluation.niveau}`,
+      statut: evaluation.niveau === "Normal" ? "Bien" : `⚠️ ${evaluation.niveau}`,
       niveauAlerte: evaluation.niveau,
       messageAlerte: evaluation.message,
     };
@@ -85,7 +89,7 @@ export default function Home() {
       voyages: 1,
       tonnage: "",
       premierVoyage: "",
-      statut: "En cours",
+      statut: "Bien",
     });
   };
 
@@ -101,7 +105,7 @@ export default function Home() {
       voyages: c.voyages || 1,
       tonnage: c.tonnage,
       premierVoyage: c.premierVoyage || "",
-      statut: c.niveauAlerte === "Normal" ? c.statut : "En cours",
+      statut: c.niveauAlerte === "Normal" ? "Bien" : "Bien",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -122,7 +126,6 @@ export default function Home() {
     }
   };
 
-  // 1. Extraire UNIQUEMENT les noms des chauffeurs présents dans le tableau (sans N/A ni doublons)
   const chauffeursDuTableau = Array.from(
     new Set(
       camions
@@ -131,12 +134,10 @@ export default function Home() {
     )
   );
 
-  // 2. Liste des anomalies uniquement
   const anomalies = camions.filter(
     (c) => c.niveauAlerte === "GRAVE" || c.niveauAlerte === "ANOMALIE"
   );
 
-  // 3. Appliquer le filtre chauffeur sur les anomalies
   const anomaliesFiltrees =
     filtreChauffeurAnomalie === "TOUS"
       ? anomalies
@@ -395,7 +396,6 @@ export default function Home() {
               🚨 Alertes Anomalies Détectées ({anomaliesFiltrees.length})
             </h2>
 
-            {/* FILTRE CHAUFFEUR */}
             <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-red-300 shadow-sm">
               <span className="text-xs font-bold text-red-700 uppercase">
                 👤 Filtrer par chauffeur :
@@ -405,7 +405,9 @@ export default function Home() {
                 onChange={(e) => setFiltreChauffeurAnomalie(e.target.value)}
                 className="bg-red-50 text-red-900 text-sm font-bold rounded px-2 py-1 focus:outline-none cursor-pointer"
               >
-                <option value="TOUS">-- Tous les chauffeurs ({chauffeursDuTableau.length}) --</option>
+                <option value="TOUS">
+                  -- Tous les chauffeurs ({chauffeursDuTableau.length}) --
+                </option>
                 {chauffeursDuTableau.map((nom, index) => (
                   <option key={index} value={nom}>
                     {nom}
@@ -523,7 +525,7 @@ export default function Home() {
                               : "bg-emerald-100 text-emerald-700"
                           }`}
                         >
-                          {c.statut}
+                          {c.niveauAlerte === "Normal" ? "Bien" : c.statut}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
