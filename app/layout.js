@@ -1,3 +1,5 @@
+import RegisterSW from "./RegisterSW";
+
 export const metadata = {
   title: "Gestion Tonnage - Collecte de Déchets",
   description: "Suivi du tonnage des camions de collecte de déchets",
@@ -23,14 +25,10 @@ export default function RootLayout({ children }) {
         <meta name="theme-color" content="#0f172a" />
         <script src="https://cdn.tailwindcss.com"></script>
       </head>
-      <body className="bg-slate-100">{children}</body>
+      <body className="bg-slate-100">
+        <RegisterSW />
+        {children}
+      </body>
     </html>
   );
 }
-
-import RegisterSW from "./RegisterSW";
-...
-<body className="bg-slate-100">
-  <RegisterSW />
-  {children}
-</body>
