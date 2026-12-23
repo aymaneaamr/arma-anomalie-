@@ -13,6 +13,15 @@ import {
   orderBy,
 } from "firebase/firestore";
 
+// Fonction pour obtenir la date d'aujourd'hui au format YYYY-MM-DD
+const getTodayDate = () => {
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, "0");
+  const dd = String(today.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 export default function Home() {
   const [camions, setCamions] = useState([]);
   const [editId, setEditId] = useState(null);
@@ -25,10 +34,10 @@ export default function Home() {
     site: "",
     chauffeur: "",
     service: "",
-    ref: "",
+    ref: "8", // 8 par défaut pour 14T
     voyages: 1,
     tonnage: "",
-    premierVoyage: "",
+    premierVoyage: getTodayDate(), // Date d'aujourd'hui par défaut
     statut: "Bien",
   });
 
@@ -41,6 +50,15 @@ export default function Home() {
     });
     return () => unsubscribe();
   }, []);
+
+  // Quand on change le type d'engin, on met la réf auto (8 pour 14T, 11 pour 18T)
+  const handleTypeEnginChange = (nouveauType) => {
+    setFormData((prev) => ({
+      ...prev,
+      typeEngin: nouveauType,
+      ref: nouveauType === "14T" ? "8" : "11",
+    }));
+  };
 
   const verifierAnomalie = (typeEngin, tonnage) => {
     const t = parseFloat(tonnage);
@@ -55,7 +73,6 @@ export default function Home() {
     return { niveau: "Normal", message: "Bien" };
   };
 
-  // Formater une date yyyy-mm-dd en jj/mm/aaaa
   const formatDate = (dateStr) => {
     if (!dateStr) return "Non renseignée";
     const parts = dateStr.split("-");
@@ -76,7 +93,7 @@ export default function Home() {
       statut: evaluation.niveau === "Normal" ? "Bien" : `⚠️ ${evaluation.niveau}`,
       niveauAlerte: evaluation.niveau,
       messageAlerte: evaluation.message,
-      createdAt: new Date().toISOString(),
+      createdAt: editId ? new Date().toISOString() : new Date().toISOString(),
     };
     if (editId) {
       await updateDoc(doc(db, "camions", editId), enregistrement);
@@ -95,10 +112,10 @@ export default function Home() {
       site: "",
       chauffeur: "",
       service: "",
-      ref: "",
+      ref: "8", // Réinitialisé à 8 pour 14T
       voyages: 1,
       tonnage: "",
-      premierVoyage: "",
+      premierVoyage: getTodayDate(), // Réinitialisé à la date d'aujourd'hui
       statut: "Bien",
     });
   };
@@ -111,10 +128,10 @@ export default function Home() {
       site: c.site || "",
       chauffeur: c.chauffeur || "",
       service: c.service || "",
-      ref: c.ref || "",
+      ref: c.ref || (c.typeEngin === "14T" ? "8" : "11"),
       voyages: c.voyages || 1,
       tonnage: c.tonnage,
-      premierVoyage: c.premierVoyage || "",
+      premierVoyage: c.premierVoyage || getTodayDate(),
       statut: "Bien",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -250,7 +267,7 @@ export default function Home() {
               <label className="block text-xs font-semibold text-slate-500 mb-1">Type d'engin *</label>
               <select
                 value={formData.typeEngin}
-                onChange={(e) => setFormData({ ...formData, typeEngin: e.target.value })}
+                onChange={(e) => handleTypeEnginChange(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-semibold"
               >
                 <option value="14T">Camion 14T</option>
@@ -341,7 +358,6 @@ export default function Home() {
           </div>
         </form>
 
-        {/* Bloc Alertes Anomalies avec Date */}
         <div className="bg-red-50 border border-red-200 rounded-xl p-5 shadow-sm">
           <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-4 pb-3 border-b border-red-200">
             <h2 className="text-red-700 font-bold text-lg flex items-center gap-2">
