@@ -2,7 +2,7 @@ import RegisterSW from "./RegisterSW";
 
 export const metadata = {
   title: "Gestion Tonnage - Collecte de Déchets",
-  description: "Suivi du tonnage des camions de collecte de déchets",
+  description: "Suivi du tonnage des camions",
   manifest: "/manifest.json",
   themeColor: "#0f172a",
   appleWebApp: {
