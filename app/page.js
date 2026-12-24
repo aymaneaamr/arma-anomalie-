@@ -12,8 +12,8 @@ import {
   query,
   orderBy,
 } from "firebase/firestore";
+import * as XLSX from "xlsx";
 
-// Fonction pour obtenir la date d'aujourd'hui au format YYYY-MM-DD
 const getTodayDate = () => {
   const today = new Date();
   const yyyy = today.getFullYear();
@@ -27,6 +27,7 @@ export default function Home() {
   const [editId, setEditId] = useState(null);
   const [filtreChauffeurAnomalie, setFiltreChauffeurAnomalie] = useState("TOUS");
   const [chargement, setChargement] = useState(true);
+  const [importEnCours, setImportEnCours] = useState(false);
 
   const [formData, setFormData] = useState({
     camion: "",
@@ -34,10 +35,10 @@ export default function Home() {
     site: "",
     chauffeur: "",
     service: "",
-    ref: "8", // 8 par défaut pour 14T
+    ref: "8",
     voyages: 1,
     tonnage: "",
-    premierVoyage: getTodayDate(), // Date d'aujourd'hui par défaut
+    premierVoyage: getTodayDate(),
     statut: "Bien",
   });
 
@@ -51,7 +52,6 @@ export default function Home() {
     return () => unsubscribe();
   }, []);
 
-  // Quand on change le type d'engin, on met la réf auto (8 pour 14T, 11 pour 18T)
   const handleTypeEnginChange = (nouveauType) => {
     setFormData((prev) => ({
       ...prev,
@@ -76,10 +76,108 @@ export default function Home() {
   const formatDate = (dateStr) => {
     if (!dateStr) return "Non renseignée";
     const parts = dateStr.split("-");
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
     return dateStr;
+  };
+
+  // 📥 IMPORT EXCEL
+  const handleImportExcel = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setImportEnCours(true);
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data);
+
+      // On cherche d'abord la feuille "Bilan Tonnage", sinon la 1ère feuille
+      const sheetName = workbook.SheetNames.includes("Bilan Tonnage")
+        ? "Bilan Tonnage"
+        : workbook.SheetNames[0];
+
+      const sheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+      // Trouver la ligne d'en-tête contenant "Camion" et "Tonnage"
+      let headerRowIndex = -1;
+      for (let i = 0; i < rows.length; i++) {
+        const rowStr = rows[i].join(" ").toLowerCase();
+        if (rowStr.includes("camion") && rowStr.includes("tonnage")) {
+          headerRowIndex = i;
+          break;
+        }
+      }
+      if (headerRowIndex === -1) {
+        alert("Impossible de trouver l'en-tête du tableau dans le fichier Excel.");
+        setImportEnCours(false);
+        return;
+      }
+
+      const headers = rows[headerRowIndex].map((h) => String(h || "").trim().toLowerCase());
+
+      const colCamion = headers.findIndex((h) => h.includes("camion"));
+      const colType = headers.findIndex((h) => h.includes("type"));
+      const colSite = headers.findIndex((h) => h.includes("site"));
+      const colChauffeur = headers.findIndex((h) => h.includes("chauffeur"));
+      const colService = headers.findIndex((h) => h.includes("service"));
+      const colRef = headers.findIndex((h) => h.includes("réf") || h.includes("ref"));
+      const colVoyages = headers.findIndex((h) => h.includes("voyage"));
+      const colTonnage = headers.findIndex((h) => h.includes("tonnage"));
+
+      let compteur = 0;
+
+      for (let i = headerRowIndex + 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.length === 0) continue;
+
+        const nomCamion = colCamion !== -1 ? String(row[colCamion] || "").trim() : "";
+        if (!nomCamion || nomCamion.toLowerCase() === "total") continue;
+
+        const tonnageVal = colTonnage !== -1 ? parseFloat(String(row[colTonnage]).replace(",", ".")) : NaN;
+        if (isNaN(tonnageVal)) continue;
+
+        let typeEngin = colType !== -1 ? String(row[colType] || "").trim() : "";
+        if (!typeEngin || (typeEngin !== "14T" && typeEngin !== "18T")) {
+          // Si absent dans l'Excel, déduction automatique selon le tonnage
+          typeEngin = tonnageVal >= 11 ? "18T" : "14T";
+        }
+
+        const chauffeur = colChauffeur !== -1 ? String(row[colChauffeur] || "").trim() : "";
+        const site = colSite !== -1 ? String(row[colSite] || "").trim() : "";
+        const service = colService !== -1 ? String(row[colService] || "").trim() : "";
+        const ref = colRef !== -1 && row[colRef] ? String(row[colRef]).trim() : (typeEngin === "18T" ? "11" : "8");
+        const voyages = colVoyages !== -1 && row[colVoyages] ? parseInt(row[colVoyages]) || 1 : 1;
+
+        const evaluation = verifierAnomalie(typeEngin, tonnageVal);
+
+        const enregistrement = {
+          camion: nomCamion,
+          typeEngin,
+          site,
+          chauffeur,
+          service,
+          ref,
+          voyages,
+          tonnage: tonnageVal,
+          premierVoyage: getTodayDate(),
+          statut: evaluation.niveau === "Normal" ? "Bien" : `⚠️ ${evaluation.niveau}`,
+          niveauAlerte: evaluation.niveau,
+          messageAlerte: evaluation.message,
+          createdAt: new Date().toISOString(),
+        };
+
+        await addDoc(collection(db, "camions"), enregistrement);
+        compteur++;
+      }
+
+      alert(`✅ ${compteur} ligne(s) importée(s) avec succès depuis Excel !`);
+    } catch (err) {
+      console.error(err);
+      alert("Erreur lors de la lecture du fichier Excel : " + err.message);
+    } finally {
+      setImportEnCours(false);
+      e.target.value = null;
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -93,7 +191,7 @@ export default function Home() {
       statut: evaluation.niveau === "Normal" ? "Bien" : `⚠️ ${evaluation.niveau}`,
       niveauAlerte: evaluation.niveau,
       messageAlerte: evaluation.message,
-      createdAt: editId ? new Date().toISOString() : new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     };
     if (editId) {
       await updateDoc(doc(db, "camions", editId), enregistrement);
@@ -112,10 +210,10 @@ export default function Home() {
       site: "",
       chauffeur: "",
       service: "",
-      ref: "8", // Réinitialisé à 8 pour 14T
+      ref: "8",
       voyages: 1,
       tonnage: "",
-      premierVoyage: getTodayDate(), // Réinitialisé à la date d'aujourd'hui
+      premierVoyage: getTodayDate(),
       statut: "Bien",
     });
   };
@@ -182,7 +280,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-100 font-sans text-slate-800">
       <header className="bg-[#0f172a] text-white shadow-lg">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap justify-between items-center gap-3">
           <div className="flex items-center gap-3">
             <span className="text-3xl">🚛</span>
             <div>
@@ -190,12 +288,29 @@ export default function Home() {
               <p className="text-xs text-slate-400">Collecte de déchets & suivi des camions</p>
             </div>
           </div>
-          <button
-            onClick={supprimerTout}
-            className="bg-red-500/90 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-medium transition shadow"
-          >
-            🗑 Réinitialiser
-          </button>
+
+          <div className="flex items-center gap-2">
+            {/* Bouton Import Excel */}
+            <label className={`cursor-pointer px-4 py-2 rounded-lg text-sm font-bold transition shadow flex items-center gap-2 ${
+              importEnCours ? "bg-slate-600" : "bg-emerald-600 hover:bg-emerald-700"
+            }`}>
+              <span>📥 {importEnCours ? "Importation..." : "Importer Excel"}</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleImportExcel}
+                disabled={importEnCours}
+                className="hidden"
+              />
+            </label>
+
+            <button
+              onClick={supprimerTout}
+              className="bg-red-500/90 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-medium transition shadow"
+            >
+              🗑 Réinitialiser
+            </button>
+          </div>
         </div>
       </header>
 
@@ -211,7 +326,7 @@ export default function Home() {
           <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase text-slate-400">Tonnage total</p>
-              <p className="text-2xl font-bold text-emerald-600">{totalTonnage.toFixed(1)} T</p>
+              <p className="text-2xl font-bold text-emerald-600">{totalTonnage.toFixed(2)} T</p>
             </div>
             <div className="bg-emerald-100 text-emerald-600 p-3 rounded-lg text-xl">⚖️</div>
           </div>
